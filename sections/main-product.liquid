@@ -67,6 +67,21 @@
         class="product__info-container{% if section.settings.enable_sticky_info %} product__column-sticky{% endif %}"
       >
         {%- assign product_form_id = 'product-form-' | append: section.id -%}
+        {%- assign is_curtain_product = false -%}
+        {%- if product.title == 'Curtain Product' -%}
+          {%- assign is_curtain_product = true -%}
+        {%- endif -%}
+        {%- assign width_option_name = blank -%}
+        {%- assign drop_option_name = blank -%}
+        {%- for option in product.options_with_values -%}
+          {%- assign normalized_option_name = option.name | downcase -%}
+          {%- if normalized_option_name contains 'drop' -%}
+            {%- assign drop_option_name = option.name -%}
+          {%- elsif normalized_option_name contains 'fabric panel' -%}
+          {%- else -%}
+            {%- assign width_option_name = option.name -%}
+          {%- endif -%}
+        {%- endfor -%}
 
         {%- for block in section.blocks -%}
           {%- case block.type -%}
@@ -309,6 +324,39 @@
               %}
 
             {%- when 'variant_picker' -%}
+              {%- if is_curtain_product -%}
+                {% style %}
+                  .product-form__input[option-name='fabric-panels'] {
+                    display: none;
+                  }
+                {% endstyle %}
+                <div
+                  class="curtain-product-config"
+                  data-curtain-product
+                  data-width-option-name="{{ width_option_name | escape }}"
+                  data-drop-option-name="{{ drop_option_name | escape }}"
+                >
+                  <div class="product-form__input">
+                    <label class="form__label" for="CurtainWidth-{{ section.id }}">Width</label>
+                    <div class="select">
+                      <select
+                        id="CurtainWidth-{{ section.id }}"
+                        class="select__select"
+                        name="curtain_width"
+                        data-curtain-width-select
+                      ></select>
+                      {% render 'icon-caret' %}
+                    </div>
+                  </div>
+                  <script type="application/json" data-width-map>
+                    {%- if product.metafields.custom.width.value != blank -%}
+                      {{ product.metafields.custom.width.value | json }}
+                    {%- else -%}
+                      {}
+                    {%- endif -%}
+                  </script>
+                </div>
+              {%- endif -%}
               {% render 'product-variant-picker', product: product, block: block, product_form_id: product_form_id %}
             {%- when 'buy_buttons' -%}
               {%- render 'buy-buttons', block: block, product: product, product_form_id: product_form_id, section_id: section.id, show_pickup_availability: true -%}
@@ -491,6 +539,80 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('[data-curtain-product]').forEach(function (container) {
+        const productInfo = container.closest('product-info');
+        const widthSelect = container.querySelector('[data-curtain-width-select]');
+        const widthMapNode = container.querySelector('[data-width-map]');
+        if (!widthSelect || !widthMapNode || !productInfo) return;
+
+        let widthMap = {};
+        try {
+          widthMap = JSON.parse(widthMapNode.textContent.trim() || '{}');
+        } catch (e) {
+          widthMap = {};
+        }
+
+        const widthKeys = Object.keys(widthMap);
+        widthSelect.innerHTML = '';
+
+        if (!widthKeys.length) {
+          const placeholderOption = document.createElement('option');
+          placeholderOption.value = '';
+          placeholderOption.textContent = 'No width configured';
+          widthSelect.appendChild(placeholderOption);
+          widthSelect.disabled = true;
+          return;
+        }
+
+        widthSelect.disabled = false;
+        widthKeys.forEach(function (widthValue) {
+          const option = document.createElement('option');
+          option.value = widthValue;
+          option.textContent = widthValue;
+          widthSelect.appendChild(option);
+        });
+
+        function triggerFabricPanelSelection(panelValue) {
+          if (!panelValue) return;
+
+          const panelValueLower = panelValue.trim().toLowerCase();
+          const panelFieldset = Array.from(productInfo.querySelectorAll('fieldset.js.product-form__input')).find(
+            function (fieldset) {
+              const legend = fieldset.querySelector('legend');
+              return legend && legend.textContent.trim().toLowerCase().indexOf('fabric panel') > -1;
+            }
+          );
+
+          if (panelFieldset) {
+            const panelRadio = Array.from(panelFieldset.querySelectorAll('input[type="radio"]')).find(function (input) {
+              return input.value.trim().toLowerCase() === panelValueLower;
+            });
+            if (panelRadio && !panelRadio.checked) {
+              panelRadio.click();
+            }
+            return;
+          }
+
+          const panelSelect = Array.from(productInfo.querySelectorAll('select[name^="options["]')).find(function (select) {
+            return select.name.toLowerCase().indexOf('fabric') > -1 && select.name.toLowerCase().indexOf('panel') > -1;
+          });
+          if (!panelSelect) return;
+
+          const selectOption = Array.from(panelSelect.options).find(function (option) {
+            return option.value.trim().toLowerCase() === panelValueLower;
+          });
+          if (!selectOption) return;
+
+          panelSelect.value = selectOption.value;
+          panelSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        widthSelect.addEventListener('change', function () {
+          const mappedPanel = widthMap[widthSelect.value];
+          triggerFabricPanelSelection(mappedPanel);
+        });
+      });
+
       function isIE() {
         const ua = window.navigator.userAgent;
         const msie = ua.indexOf('MSIE ');

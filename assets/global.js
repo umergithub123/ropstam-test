@@ -970,7 +970,13 @@ class VariantSelects extends HTMLElement {
       if (text) addButtonText.textContent = text;
     } else {
       addButton.removeAttribute('disabled');
-      addButtonText.textContent = window.variantStrings.addToCart;
+      const priceContainer = document.getElementById(`price-${this.dataset.section}`);
+      const regularPrice =
+        priceContainer?.querySelector('.price-item--sale') || priceContainer?.querySelector('.price-item--regular');
+      const priceText = regularPrice?.textContent?.trim();
+      addButtonText.textContent = priceText
+        ? `${window.variantStrings.addToCart} - ${priceText}`
+        : window.variantStrings.addToCart;
     }
 
     if (!modifyClass) return;
