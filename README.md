@@ -11,3 +11,5 @@ updated toggleAddButton() in assets/global.js to append current selected variant
 
 **Result:** when Width changes, hidden panel option gets selected, Dawn recalculates the actual variant, price updates from backend variant data, and Add to Cart shows Add to cart - <price> through native variant lifecycle.
 **In short:** Width metafield drives hidden Fabric Panel selection; Shopify variants drive real price; Dawn UI updates are reused instead of custom price logic.
+
+“Fabric panel selection is handled programmatically based on width metafield instead of exposing it in UI.”
